@@ -399,120 +399,94 @@ else
 fi
 
 # ============================================================
-# STEP 5: Claude Code CLI チェック（ネイティブ版）
-# ※ npm版は公式非推奨（deprecated）。ネイティブ版を使用する。
-#    Node.jsはMCPサーバー（npx経由）で引き続き必要。
+# STEP 5: CLI ツールチェック (Claude / Gemini / Codex / Copilot)
 # ============================================================
-log_step "STEP 5: Claude Code CLI チェック"
+log_step "STEP 5: AI Coding CLI チェック"
 
 # ネイティブ版の既存インストールを検出するため、PATHに ~/.local/bin を含める
 export PATH="$HOME/.local/bin:$PATH"
 
-NEED_CLAUDE_INSTALL=false
-HAS_NPM_CLAUDE=false
+FOUND_CLI=false
 
+# 1. Claude Code Check
 if command -v claude &> /dev/null; then
-    # claude コマンドは存在する → 実際に動くかチェック
-    CLAUDE_VERSION=$(claude --version 2>&1)
-    CLAUDE_PATH=$(which claude 2>/dev/null)
-
-    if [ $? -eq 0 ] && [ "$CLAUDE_VERSION" != "unknown" ] && [[ "$CLAUDE_VERSION" != *"not found"* ]]; then
-        # 動作する claude が見つかった → npm版かネイティブ版かを判定
-        if echo "$CLAUDE_PATH" | grep -qi "npm\|node_modules\|AppData"; then
-            # npm版が動いている
-            HAS_NPM_CLAUDE=true
-            log_warn "npm版 Claude Code CLI が検出されました（公式非推奨）"
-            log_info "検出パス: $CLAUDE_PATH"
-            log_info "バージョン: $CLAUDE_VERSION"
-            echo ""
-            echo "  npm版は公式で非推奨（deprecated）となっています。"
-            echo "  ネイティブ版をインストールし、npm版はアンインストールすることを推奨します。"
-            echo ""
-            if [ ! -t 0 ]; then
-                REPLY="Y"
-            else
-                read -p "  ネイティブ版をインストールしますか? [Y/n]: " REPLY
-            fi
-            REPLY=${REPLY:-Y}
-            if [[ $REPLY =~ ^[Yy]$ ]]; then
-                NEED_CLAUDE_INSTALL=true
-                # npm版のアンインストール案内
-                echo ""
-                log_info "先にnpm版をアンインストールしてください:"
-                if echo "$CLAUDE_PATH" | grep -qi "mnt/c\|AppData"; then
-                    echo "  Windows の PowerShell で:"
-                    echo "    npm uninstall -g @anthropic-ai/claude-code"
-                else
-                    echo "    npm uninstall -g @anthropic-ai/claude-code"
-                fi
-                echo ""
-            else
-                log_warn "ネイティブ版への移行をスキップしました（npm版で続行）"
-                RESULTS+=("Claude Code CLI: OK (npm版・移行推奨)")
-            fi
-        else
-            # ネイティブ版が正常に動作している
-            log_success "Claude Code CLI がインストール済みです（ネイティブ版）"
-            log_info "バージョン: $CLAUDE_VERSION"
-            RESULTS+=("Claude Code CLI: OK")
-        fi
-    else
-        # command -v で見つかるが動かない（npm版でNode.js無し等）
-        log_warn "Claude Code CLI が見つかりましたが正常に動作しません"
-        log_info "検出パス: $CLAUDE_PATH"
-        if echo "$CLAUDE_PATH" | grep -qi "npm\|node_modules\|AppData"; then
-            HAS_NPM_CLAUDE=true
-            log_info "→ npm版（Node.js依存）が検出されました"
-        else
-            log_info "→ バージョン取得に失敗しました"
-        fi
-        NEED_CLAUDE_INSTALL=true
-    fi
-else
-    # claude コマンドが見つからない
-    NEED_CLAUDE_INSTALL=true
+    CLAUDE_VERSION=$(claude --version 2>/dev/null || echo "unknown")
+    log_success "Claude Code CLI 検出 (v$CLAUDE_VERSION)"
+    RESULTS+=("CLI: Claude Code (v$CLAUDE_VERSION)")
+    FOUND_CLI=true
 fi
 
-if [ "$NEED_CLAUDE_INSTALL" = true ]; then
-    log_info "ネイティブ版 Claude Code CLI をインストールします"
-    log_info "Claude Code CLI をインストール中（ネイティブ版）..."
-    curl -fsSL https://claude.ai/install.sh | bash
+# 2. Gemini CLI Check
+if command -v gemini &> /dev/null; then
+    GEMINI_VERSION=$(gemini --version 2>/dev/null || echo "unknown")
+    log_success "Gemini CLI 検出 (v$GEMINI_VERSION)"
+    RESULTS+=("CLI: Gemini CLI (v$GEMINI_VERSION)")
+    FOUND_CLI=true
+fi
 
-    # PATHを更新（インストール直後は反映されていない可能性）
-    export PATH="$HOME/.local/bin:$PATH"
+# 3. Codex CLI Check
+if command -v codex &> /dev/null; then
+    CODEX_VERSION=$(codex --version 2>/dev/null || echo "unknown")
+    log_success "Codex CLI 検出 (v$CODEX_VERSION)"
+    RESULTS+=("CLI: Codex CLI (v$CODEX_VERSION)")
+    FOUND_CLI=true
+fi
 
-    # .bashrc に永続化（重複追加を防止）
-    if ! grep -q 'export PATH="\$HOME/.local/bin:\$PATH"' "$HOME/.bashrc" 2>/dev/null; then
-        echo '' >> "$HOME/.bashrc"
-        echo '# Claude Code CLI PATH (added by first_setup.sh)' >> "$HOME/.bashrc"
-        echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
-        log_info "~/.local/bin を ~/.bashrc の PATH に追加しました"
+# 4. GitHub Copilot CLI Check
+if command -v copilot &> /dev/null; then
+    COPILOT_VERSION=$(copilot --version 2>/dev/null || echo "unknown")
+    log_success "GitHub Copilot CLI 検出 (v$COPILOT_VERSION)"
+    RESULTS+=("CLI: GitHub Copilot CLI (v$COPILOT_VERSION)")
+    FOUND_CLI=true
+fi
+
+# CLIが一つも見つからない場合、Claude Codeのインストールを提案
+if [ "$FOUND_CLI" = false ]; then
+    log_warn "AI Coding CLI が一つも見つかりません"
+    echo ""
+    echo "  このシステムには、少なくとも1つのCLIツールが必要です:"
+    echo "  - Claude Code (推奨)"
+    echo "  - Gemini CLI"
+    echo "  - OpenAI Codex CLI"
+    echo "  - GitHub Copilot CLI"
+    echo ""
+
+    if [ ! -t 0 ]; then
+        REPLY="Y"
+    else
+        read -p "  Claude Code CLI (ネイティブ版) をインストールしますか? [Y/n]: " REPLY
     fi
+    REPLY=${REPLY:-Y}
 
-    if command -v claude &> /dev/null; then
-        CLAUDE_VERSION=$(claude --version 2>/dev/null || echo "unknown")
-        log_success "Claude Code CLI インストール完了（ネイティブ版）"
-        log_info "バージョン: $CLAUDE_VERSION"
-        RESULTS+=("Claude Code CLI: インストール完了")
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        log_info "Claude Code CLI をインストール中..."
+        curl -fsSL https://claude.ai/install.sh | bash
 
-        # npm版が残っている場合の案内
-        if [ "$HAS_NPM_CLAUDE" = true ]; then
-            echo ""
-            log_info "ネイティブ版がPATHで優先されるため、npm版は無効化されます"
-            log_info "npm版を完全に削除するには以下を実行してください:"
-            if echo "$CLAUDE_PATH" | grep -qi "mnt/c\|AppData"; then
-                echo "  Windows の PowerShell で:"
-                echo "    npm uninstall -g @anthropic-ai/claude-code"
-            else
-                echo "    npm uninstall -g @anthropic-ai/claude-code"
-            fi
+        # PATHを更新
+        export PATH="$HOME/.local/bin:$PATH"
+
+        # .bashrc に永続化
+        if ! grep -q 'export PATH="\$HOME/.local/bin:\$PATH"' "$HOME/.bashrc" 2>/dev/null; then
+            echo '' >> "$HOME/.bashrc"
+            echo '# Claude Code CLI PATH (added by first_setup.sh)' >> "$HOME/.bashrc"
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+            log_info "~/.local/bin を ~/.bashrc の PATH に追加しました"
+        fi
+
+        if command -v claude &> /dev/null; then
+            log_success "Claude Code CLI インストール完了"
+            RESULTS+=("CLI: Claude Code (インストール完了)")
+        else
+            log_error "インストールに失敗しました"
+            HAS_ERROR=true
         fi
     else
-        log_error "インストールに失敗しました。パスを確認してください"
-        log_info "~/.local/bin がPATHに含まれているか確認してください"
-        RESULTS+=("Claude Code CLI: インストール失敗")
+        log_warn "CLIのインストールをスキップしました。手動でいずれかのCLIをインストールしてください。"
+        RESULTS+=("CLI: 未インストール (手動対応要)")
         HAS_ERROR=true
     fi
+else
+    log_info "少なくとも1つのCLIが検出されました。セットアップを続行します。"
 fi
 
 # ============================================================
@@ -866,6 +840,10 @@ if command -v claude &> /dev/null; then
     fi
 else
     log_warn "claude コマンドが見つからないため Memory MCP 設定をスキップ"
+    if command -v gemini &> /dev/null; then
+        log_info "Gemini CLI 用の MCP 設定は手動で行ってください"
+        # Gemini用のMCP設定に関する案内があればここに追加
+    fi
     RESULTS+=("Memory MCP: スキップ (claude未インストール)")
 fi
 

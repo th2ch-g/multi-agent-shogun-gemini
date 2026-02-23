@@ -634,7 +634,7 @@ log_success "  └─ 家老・足軽・軍師の陣、構築完了"
 echo ""
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# STEP 6: Claude Code 起動（-s / --setup-only のときはスキップ）
+# STEP 6: CLI 起動（-s / --setup-only のときはスキップ）
 # ═══════════════════════════════════════════════════════════════════════════════
 if [ "$SETUP_ONLY" = false ]; then
     # CLI の存在チェック（Multi-CLI対応）
@@ -652,7 +652,7 @@ if [ "$SETUP_ONLY" = false ]; then
         fi
     fi
 
-    log_war "👑 全軍に Claude Code を召喚中..."
+    log_war "👑 全軍に AI Coding CLI を召喚中..."
 
     # 将軍: CLI Adapter経由でコマンド構築
     _shogun_cli_type="claude"
@@ -850,9 +850,17 @@ NINJA_EOF
     echo "  Claude Code の起動を待機中（最大30秒）..."
 
     # 将軍の起動を確認（最大30秒待機）
+    # Claude Code: "bypass permissions" / Gemini CLI: "Type /help" or prompt / Codex: ">"
     for i in {1..30}; do
-        if tmux capture-pane -t shogun:main -p | grep -q "bypass permissions"; then
+        _pane_content=$(tmux capture-pane -t shogun:main -p)
+        if echo "$_pane_content" | grep -q "bypass permissions"; then
             echo "  └─ 将軍の Claude Code 起動確認完了（${i}秒）"
+            break
+        elif echo "$_pane_content" | grep -q "Type /help"; then
+            echo "  └─ 将軍の Gemini CLI 起動確認完了（${i}秒）"
+            break
+        elif echo "$_pane_content" | grep -q "Welcome to Kimi"; then
+            echo "  └─ 将軍の Kimi CLI 起動確認完了（${i}秒）"
             break
         fi
         sleep 1

@@ -16,7 +16,7 @@ CLI_ADAPTER_PROJECT_ROOT="$(cd "${CLI_ADAPTER_DIR}/.." && pwd)"
 CLI_ADAPTER_SETTINGS="${CLI_ADAPTER_SETTINGS:-${CLI_ADAPTER_PROJECT_ROOT}/config/settings.yaml}"
 
 # 許可されたCLI種別
-CLI_ADAPTER_ALLOWED_CLIS="claude codex copilot kimi"
+CLI_ADAPTER_ALLOWED_CLIS="claude codex copilot kimi gemini"
 
 # --- 内部ヘルパー ---
 
@@ -92,13 +92,13 @@ try:
     agent_cfg = agents.get('${agent_id}')
     if isinstance(agent_cfg, dict):
         t = agent_cfg.get('type', '')
-        if t in ('claude', 'codex', 'copilot', 'kimi'):
+        if t in ('claude', 'codex', 'copilot', 'kimi', 'gemini'):
             print(t); sys.exit(0)
     elif isinstance(agent_cfg, str):
-        if agent_cfg in ('claude', 'codex', 'copilot', 'kimi'):
+        if agent_cfg in ('claude', 'codex', 'copilot', 'kimi', 'gemini'):
             print(agent_cfg); sys.exit(0)
     default = cli.get('default', 'claude')
-    if default in ('claude', 'codex', 'copilot', 'kimi'):
+    if default in ('claude', 'codex', 'copilot', 'kimi', 'gemini'):
         print(default)
     else:
         print('claude', file=sys.stderr)
@@ -167,6 +167,13 @@ build_cli_command() {
             fi
             echo "$cmd"
             ;;
+        gemini)
+            local cmd="gemini --yolo"
+            if [[ -n "$model" ]]; then
+                cmd="$cmd --model $model"
+            fi
+            echo "$cmd"
+            ;;
         *)
             echo "claude --dangerously-skip-permissions"
             ;;
@@ -196,6 +203,7 @@ get_instruction_file() {
         codex)   echo "instructions/codex-${role}.md" ;;
         copilot) echo ".github/copilot-instructions-${role}.md" ;;
         kimi)    echo "instructions/generated/kimi-${role}.md" ;;
+        gemini)  echo "instructions/generated/gemini-${role}.md" ;;
         *)       echo "instructions/${role}.md" ;;
     esac
 }
@@ -227,6 +235,12 @@ validate_cli_availability() {
         kimi)
             if ! command -v kimi-cli &>/dev/null && ! command -v kimi &>/dev/null; then
                 echo "[ERROR] Kimi CLI not found. Install from https://platform.moonshot.cn/" >&2
+                return 1
+            fi
+            ;;
+        gemini)
+            if ! command -v gemini &>/dev/null; then
+                echo "[ERROR] Gemini CLI not found. Install with: npm install -g @google/gemini-cli" >&2
                 return 1
             fi
             ;;
@@ -274,6 +288,10 @@ get_agent_model() {
                 *)              echo "k2.5" ;;
             esac
             ;;
+        gemini)
+            # Gemini CLI用デフォルトモデル
+            echo "gemini-2.0-flash"
+            ;;
         *)
             # Claude Code/Codex/Copilot用デフォルトモデル
             case "$agent_id" in
@@ -309,12 +327,14 @@ get_model_display_name() {
         *sonnet*)               short="Sonnet" ;;
         *haiku*)                short="Haiku" ;;
         *k2.5*|*kimi*)          short="Kimi" ;;
+        *gemini*)               short="Gemini" ;;
         *)
             # CLI種別から推測
             case "$cli_type" in
                 codex)   short="Codex" ;;
                 copilot) short="Copilot" ;;
                 kimi)    short="Kimi" ;;
+                gemini)  short="Gemini" ;;
                 *)       short="$model" ;;
             esac
             ;;
@@ -640,6 +660,7 @@ can_model_switch() {
         codex)   echo "limited" ;;
         copilot) echo "none" ;;
         kimi)    echo "none" ;;
+        gemini)  echo "none" ;;
         *)       echo "none" ;;
     esac
 }
